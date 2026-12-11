@@ -1,0 +1,31 @@
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { hashPassword, sessionCookie, signSession, verifyPassword } from '../_lib/auth';
+import { isLimited, recordFailure } from '../_lib/ratelimit';
+
+// Used so a wrong email costs the same time as a wrong password.
+const DUMMY_HASH = hashPassword('dummy-password-for-timing');
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+
+  const ip = String(req.headers['x-forwarded-for'] ?? 'unknown').split(',')[0].trim();
+  if (isLimited(ip)) return res.status(429).json({ error: 'Too many attempts. Try again later.' });
+
+  const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+  const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : '';
+  const password = typeof b.password === 'string' ? b.password : '';
+
+  const adminEmail = (process.env.ADMIN_EMAIL ?? '').trim().toLowerCase();
+  const storedHash = process.env.ADMIN_PASSWORD_HASH ?? '';
+  const secret = process.env.SESSION_SECRET ?? '';
+
+  const passwordOk = verifyPassword(password, storedHash || DUMMY_HASH);
+  const ok = Boolean(adminEmail) && email === adminEmail && Boolean(storedHash) && passwordOk && secret.length >= 16;
+
+  if (!ok) {
+    recordFailure(ip);
+    return res.status(401).json({ error: 'Incorrect email or password' });
+  }
+  res.setHeader('Set-Cookie', sessionCookie(signSession(adminEmail, secret)));
+  return res.status(200).json({ email: adminEmail });
+}

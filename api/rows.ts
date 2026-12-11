@@ -1,6 +1,6 @@
 import { db, type Queryable } from './_lib/db';
 import { HttpError, body, methodNotAllowed, uuid, withAuth } from './_lib/http';
-import { validateRow, type Column } from './_lib/validate';
+import { validateRow, type Column } from '../shared/validate';
 
 export const PAGE_SIZE = 100;
 export const MAX_BULK = 1000;

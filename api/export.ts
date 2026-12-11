@@ -23,10 +23,13 @@ function headers(cols: Col[]): string[] {
 }
 
 // A cell that starts with one of these is treated as a formula by spreadsheet apps.
+function guard(s: string): string {
+  return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+}
+
 function csvValue(col: Col, v: unknown): string {
   if (v === null || v === undefined) return '';
-  if (typeof v === 'string') return /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
-  return String(v);
+  return typeof v === 'string' ? guard(v) : String(v);
 }
 
 async function* batches(tableId: string): AsyncGenerator<{ data: Record<string, unknown> }[]> {
@@ -84,7 +87,7 @@ export default withAuth(async (req, res) => {
     res.setHeader('Content-Type', format === 'csv' ? 'text/csv; charset=utf-8' : 'application/json; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${safeFile(t.name, format)}"`);
     if (format === 'csv') {
-      res.write(csvLine(heads));
+      res.write(csvLine(heads.map(guard)));
       for await (const batch of batches(id)) {
         res.write(batch.map((r) => csvLine(cols.map((c) => csvValue(c, r.data[c.id])))).join(''));
       }

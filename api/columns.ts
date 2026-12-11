@@ -1,6 +1,6 @@
 import { db } from './_lib/db';
 import { HttpError, body, methodNotAllowed, name, uuid, withAuth } from './_lib/http';
-import { COLUMN_TYPES, validateOptions } from './_lib/validate';
+import { COLUMN_TYPES, validateOptions } from '../shared/validate';
 
 const COLS = 'id, table_id, name, type, options, position';
 

@@ -21,6 +21,7 @@ export function validateRow(columns: Column[], data: Record<string, unknown>): s
       case 'text':
         if (typeof value !== 'string') return 'A text column needs text';
         if (value.length > MAX_TEXT) return `Text is limited to ${MAX_TEXT} characters`;
+        if (value.includes('\u0000')) return 'Text cannot contain NUL characters';
         break;
       case 'number':
         if (typeof value !== 'number' || !Number.isFinite(value)) return 'A number column needs a finite number';

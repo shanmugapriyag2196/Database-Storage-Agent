@@ -2,7 +2,7 @@ import projects from '../api/projects';
 import tables from '../api/tables';
 import columns from '../api/columns';
 import rows from '../api/rows';
-import { validateRow } from '../api/_lib/validate';
+import { validateRow } from '../shared/validate';
 import { call, freshDb } from './helpers';
 
 let pg: Awaited<ReturnType<typeof freshDb>>;

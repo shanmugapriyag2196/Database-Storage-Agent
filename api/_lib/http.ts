@@ -19,6 +19,12 @@ export function withAuth(handler: Handler): Handler {
     try {
       await handler(req, res);
     } catch (e) {
+      if (res.headersSent) {
+        // A streamed download already started: make it fail visibly rather than look complete.
+        console.error(e);
+        (res as any).destroy?.();
+        return;
+      }
       if (e instanceof HttpError) {
         res.status(e.status).json({ error: e.message });
       } else {

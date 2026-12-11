@@ -1,4 +1,4 @@
-import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from 'react';
+import { ChangeEvent, FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Grid from '../components/Grid';
 import { api, ApiError, Column, ColumnType, exportUrl, RowPage, TableInfo } from '../lib/api';
@@ -23,6 +23,8 @@ export default function TablePage() {
   const [addCount, setAddCount] = useState(10);
   const [colForm, setColForm] = useState<{ name: string; type: ColumnType; options: string } | null>(null);
 
+  const latest = useRef(0);
+
   const fail = (e: unknown) => setError(e instanceof ApiError ? e.message : 'Something went wrong');
 
   const loadMeta = useCallback(async () => {
@@ -42,10 +44,12 @@ export default function TablePage() {
       params.set('sort', sort);
       params.set('dir', dir);
     }
+    const mine = ++latest.current;
     try {
-      setData(await api<RowPage>(`/api/rows?${params}`));
+      const result = await api<RowPage>(`/api/rows?${params}`);
+      if (mine === latest.current) setData(result);
     } catch (e) {
-      fail(e);
+      if (mine === latest.current) fail(e);
     }
   }, [tableId, page, search, sort, dir]);
 

@@ -1,44 +1,55 @@
 import { ChangeEvent, FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Grid from '../components/Grid';
-import { api, ApiError, Column, ColumnType, exportUrl, RowPage, TableInfo } from '../lib/api';
+import { api, ApiError, Column, ColumnType, exportTableUrl, Project, RowPage, TableInfo } from '../lib/api';
 import { planImport } from '../lib/importMap';
 import { parseCsv } from '../../shared/csv';
 
-const BATCH = 500;
-const MAX_ADD = 10000;
+// Airtable takes 10 records per request and 5 requests per second, so keep each call to 200 rows (about 4 seconds).
+const BATCH = 200;
+const MAX_ADD = 2000;
 
 export default function TablePage() {
-  const { tableId = '' } = useParams();
+  const { projectId = '', tableId = '' } = useParams();
   const [table, setTable] = useState<TableInfo | null>(null);
+  const [project, setProject] = useState<Project | null>(null);
   const [columns, setColumns] = useState<Column[]>([]);
-  const [data, setData] = useState<RowPage>({ rows: [], total: 0, page: 1, pageSize: 100 });
-  const [page, setPage] = useState(1);
+  const [data, setData] = useState<RowPage>({ rows: [], nextOffset: null, pageSize: 100 });
+  const [offsets, setOffsets] = useState<string[]>(['']); // cursor for each page visited
+  const [pageIdx, setPageIdx] = useState(0);
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('');
   const [dir, setDir] = useState<'asc' | 'desc'>('asc');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
   const [addCount, setAddCount] = useState(10);
   const [colForm, setColForm] = useState<{ name: string; type: ColumnType; options: string } | null>(null);
-
   const latest = useRef(0);
 
   const fail = (e: unknown) => setError(e instanceof ApiError ? e.message : 'Something went wrong');
+  const scope = `projectId=${projectId}&tableId=${tableId}`;
 
   const loadMeta = useCallback(async () => {
     try {
-      const [t, c] = await Promise.all([api<TableInfo>(`/api/tables?id=${tableId}`), api<Column[]>(`/api/columns?tableId=${tableId}`)]);
+      const [t, p, c] = await Promise.all([
+        api<TableInfo>(`/api/tables?projectId=${projectId}&id=${tableId}`),
+        api<Project>(`/api/projects?id=${projectId}`),
+        api<Column[]>(`/api/columns?projectId=${projectId}&tableId=${tableId}`),
+      ]);
       setTable(t);
+      setProject(p);
       setColumns(c);
     } catch (e) {
       fail(e);
     }
-  }, [tableId]);
+  }, [projectId, tableId]);
 
+  const offset = offsets[pageIdx];
   const loadRows = useCallback(async () => {
-    const params = new URLSearchParams({ tableId, page: String(page) });
+    const params = new URLSearchParams({ projectId, tableId });
+    if (offset) params.set('offset', offset);
     if (search) params.set('q', search);
     if (sort) {
       params.set('sort', sort);
@@ -51,7 +62,7 @@ export default function TablePage() {
     } catch (e) {
       if (mine === latest.current) fail(e);
     }
-  }, [tableId, page, search, sort, dir]);
+  }, [projectId, tableId, offset, search, sort, dir]);
 
   useEffect(() => {
     loadMeta();
@@ -60,12 +71,21 @@ export default function TablePage() {
     loadRows();
   }, [loadRows]);
 
-  const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
+  const resetPaging = () => {
+    setOffsets(['']);
+    setPageIdx(0);
+  };
+
+  function next() {
+    if (!data.nextOffset) return;
+    setOffsets((o) => [...o.slice(0, pageIdx + 1), data.nextOffset!]);
+    setPageIdx(pageIdx + 1);
+  }
 
   async function edit(rowId: string, columnId: string, value: unknown) {
     setError('');
     try {
-      const updated = await api<{ id: string; data: Record<string, unknown> }>(`/api/rows?id=${rowId}`, {
+      const updated = await api<{ id: string; data: Record<string, unknown> }>(`/api/rows?${scope}&id=${rowId}`, {
         method: 'PATCH',
         body: { data: { [columnId]: value } },
       });
@@ -77,24 +97,36 @@ export default function TablePage() {
   }
 
   async function deleteRow(rowId: string) {
-    await api(`/api/rows?id=${rowId}`, { method: 'DELETE' }).catch(fail);
+    await api(`/api/rows?${scope}&id=${rowId}`, { method: 'DELETE' }).catch(fail);
     loadRows();
   }
 
-  async function addRows(n: number) {
+  /** Sends rows in batches; reports progress and what was saved if something fails. */
+  async function sendRows(rowsToAdd: Record<string, unknown>[], label: string) {
     setError('');
     setNotice('');
-    const count = Math.min(Math.max(1, Math.floor(n) || 1), MAX_ADD);
+    setBusy(true);
+    let saved = 0;
     try {
-      for (let done = 0; done < count; done += 1000) {
-        const size = Math.min(1000, count - done);
-        await api('/api/rows', { method: 'POST', body: { tableId, rows: Array.from({ length: size }, () => ({})) } });
+      for (let i = 0; i < rowsToAdd.length; i += BATCH) {
+        const chunk = rowsToAdd.slice(i, i + BATCH);
+        const r = await api<{ inserted: number }>('/api/rows', { method: 'POST', body: { projectId, tableId, rows: chunk } });
+        saved += r.inserted;
+        setNotice(`${label}: ${saved} of ${rowsToAdd.length} rows saved…`);
       }
-      setNotice(`Added ${count} row${count === 1 ? '' : 's'}.`);
-      await loadRows();
+      setNotice(`${label}: ${saved} row${saved === 1 ? '' : 's'} saved.`);
     } catch (e) {
       fail(e);
+      setNotice(`${label}: stopped after ${saved} of ${rowsToAdd.length} rows.`);
+    } finally {
+      setBusy(false);
     }
+    await loadRows();
+  }
+
+  async function addBlankRows(n: number) {
+    const count = Math.min(Math.max(1, Math.floor(n) || 1), MAX_ADD);
+    await sendRows(Array.from({ length: count }, () => ({})), 'Add rows');
   }
 
   async function addColumn(e: FormEvent) {
@@ -105,6 +137,7 @@ export default function TablePage() {
       await api('/api/columns', {
         method: 'POST',
         body: {
+          projectId,
           tableId,
           name: colForm.name,
           type: colForm.type,
@@ -118,13 +151,6 @@ export default function TablePage() {
     }
   }
 
-  async function deleteColumn(c: Column) {
-    if (!window.confirm(`Delete column "${c.name}" and all its values? This cannot be undone.`)) return;
-    await api(`/api/columns?id=${c.id}`, { method: 'DELETE' }).catch(fail);
-    await loadMeta();
-    await loadRows();
-  }
-
   async function importFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -134,19 +160,9 @@ export default function TablePage() {
     const plan = planImport(parseCsv(await file.text()), columns);
     if (plan.errors.length) return setError(plan.errors.join(' '));
     const ignored = plan.ignored.length ? ` Columns not in this table will be skipped: ${plan.ignored.join(', ')}.` : '';
-    if (!window.confirm(`Import ${plan.rows.length} rows?${ignored}`)) return;
-    let inserted = 0;
-    try {
-      for (let i = 0; i < plan.rows.length; i += BATCH) {
-        await api('/api/rows', { method: 'POST', body: { tableId, rows: plan.rows.slice(i, i + BATCH) } });
-        inserted += Math.min(BATCH, plan.rows.length - i);
-      }
-      setNotice(`Imported ${inserted} rows.`);
-    } catch (err) {
-      fail(err);
-      setNotice(`Stopped after importing ${inserted} of ${plan.rows.length} rows.`);
-    }
-    await loadRows();
+    const seconds = Math.ceil(plan.rows.length / 50);
+    if (!window.confirm(`Import ${plan.rows.length} rows? Airtable accepts about 50 rows per second, so this takes roughly ${seconds} seconds.${ignored}`)) return;
+    await sendRows(plan.rows, 'Import');
   }
 
   function toggleSort(id: string) {
@@ -155,21 +171,21 @@ export default function TablePage() {
       setSort(id);
       setDir('asc');
     }
-    setPage(1);
+    resetPaging();
   }
 
   return (
     <>
       <p className="crumbs">
-        <Link to="/">Projects</Link> / {table ? <Link to={`/p/${table.project_id}`}>{table.project_name}</Link> : '…'} / {table?.name ?? '…'}
+        <Link to="/">Projects</Link> / {project ? <Link to={`/p/${projectId}`}>{project.name}</Link> : '…'} / {table?.name ?? '…'}
       </p>
       <div className="row-actions">
         <h1>{table?.name ?? 'Table'}</h1>
         <span className="spacer" />
-        <a className="button ghost" href={exportUrl('table', tableId, 'csv')}>
+        <a className="button ghost" href={exportTableUrl(projectId, tableId, 'csv')}>
           Export CSV
         </a>
-        <a className="button ghost" href={exportUrl('table', tableId, 'json')}>
+        <a className="button ghost" href={exportTableUrl(projectId, tableId, 'json')}>
           Export JSON
         </a>
       </div>
@@ -180,7 +196,7 @@ export default function TablePage() {
           onSubmit={(e) => {
             e.preventDefault();
             setSearch(q);
-            setPage(1);
+            resetPaging();
           }}
         >
           <input type="search" placeholder="Search rows" aria-label="Search rows" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -192,18 +208,20 @@ export default function TablePage() {
         <button className="ghost" onClick={() => setColForm({ name: '', type: 'text', options: '' })}>
           Add column
         </button>
-        <button onClick={() => addRows(1)}>Add row</button>
+        <button disabled={busy} onClick={() => addBlankRows(1)}>
+          Add row
+        </button>
         <label className="inline small">
           Add
           <input type="number" min={1} max={MAX_ADD} aria-label="Number of rows to add" value={addCount} onChange={(e) => setAddCount(Number(e.target.value))} className="short" />
           rows
         </label>
-        <button className="ghost" onClick={() => addRows(addCount)}>
+        <button className="ghost" disabled={busy} onClick={() => addBlankRows(addCount)}>
           Add {addCount || 0} rows
         </button>
         <label className="button ghost">
           Import CSV
-          <input type="file" accept=".csv,text/csv" hidden onChange={importFile} aria-label="Import CSV file" />
+          <input type="file" accept=".csv,text/csv" hidden disabled={busy} onChange={importFile} aria-label="Import CSV file" />
         </label>
       </div>
 
@@ -224,24 +242,27 @@ export default function TablePage() {
           </button>
         </form>
       )}
+      <p className="muted small">Columns cannot be deleted, renamed or retyped here; use Airtable for that.</p>
 
       {error && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
-      {notice && <p role="status" className="notice">{notice}</p>}
+      {notice && (
+        <p role="status" className="notice">
+          {notice}
+        </p>
+      )}
 
-      <Grid columns={columns} rows={data.rows} sort={sort} dir={dir} onSort={toggleSort} onEdit={edit} onDeleteRow={deleteRow} onDeleteColumn={deleteColumn} />
+      <Grid columns={columns} rows={data.rows} sort={sort} dir={dir} onSort={toggleSort} onEdit={edit} onDeleteRow={deleteRow} />
 
       <div className="pager">
-        <button className="ghost" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+        <button className="ghost" disabled={pageIdx === 0} onClick={() => setPageIdx(pageIdx - 1)}>
           Previous
         </button>
-        <span className="muted small">
-          Page {page} of {pages} · {data.total} rows
-        </span>
-        <button className="ghost" disabled={page >= pages} onClick={() => setPage(page + 1)}>
+        <span className="muted small">Page {pageIdx + 1}</span>
+        <button className="ghost" disabled={!data.nextOffset} onClick={next}>
           Next
         </button>
       </div>

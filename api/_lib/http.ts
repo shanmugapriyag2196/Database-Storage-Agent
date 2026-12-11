@@ -48,10 +48,11 @@ export function body(req: VercelRequest): Record<string, any> {
   return b as Record<string, any>;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PREFIX = { app: 'project', tbl: 'table', fld: 'column', rec: 'row' } as const;
 
-export function uuid(value: unknown, label: string): string {
-  if (typeof value !== 'string' || !UUID.test(value)) throw new HttpError(400, `Invalid ${label}`);
+/** Validates an Airtable id such as appXXXXXXXXXXXXXX, tblXXXXXXXXXXXXXX, fldXXXXXXXXXXXXXX or recXXXXXXXXXXXXXX. */
+export function atId(kind: keyof typeof PREFIX, value: unknown, label: string = PREFIX[kind]): string {
+  if (typeof value !== 'string' || !new RegExp(`^${kind}[A-Za-z0-9]{10,20}$`).test(value)) throw new HttpError(400, `Invalid ${label} id`);
   return value;
 }
 

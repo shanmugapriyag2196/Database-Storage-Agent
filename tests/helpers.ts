@@ -1,8 +1,6 @@
-import { PGlite } from '@electric-sql/pglite';
-import { readFileSync } from 'node:fs';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { setDb } from '../api/_lib/db';
 import { signSession } from '../api/_lib/auth';
+import { FakeAirtable, installFakeAirtable } from './fakeAirtable';
 
 export function mockReq(opts: {
   method?: string;
@@ -46,25 +44,8 @@ export async function call(
   return res;
 }
 
-/** Fresh in-process Postgres (PGlite) with the real schema, wired into the db layer. */
-export async function freshDb(): Promise<PGlite> {
-  const pg = new PGlite();
-  await pg.exec(readFileSync('db/schema.sql', 'utf8'));
-  setDb({
-    async query(text, params) {
-      const r = await pg.query(text, params as any[]);
-      return { rows: r.rows as any[], rowCount: r.affectedRows ?? r.rows.length };
-    },
-    async transaction(fn) {
-      return pg.transaction(async (tx) =>
-        fn({
-          async query(text, params) {
-            const r = await tx.query(text, params as any[]);
-            return { rows: r.rows as any[], rowCount: r.affectedRows ?? r.rows.length };
-          },
-        }),
-      );
-    },
-  });
-  return pg;
+/** Installs a fresh fake Airtable (no real network) with request pacing switched off. */
+export function freshAirtable(): FakeAirtable {
+  process.env.AIRTABLE_MIN_INTERVAL_MS = '0';
+  return installFakeAirtable();
 }

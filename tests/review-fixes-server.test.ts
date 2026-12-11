@@ -4,7 +4,7 @@ import projects from '../api/projects';
 import tables from '../api/tables';
 import columns from '../api/columns';
 import exporter from '../api/export';
-import { authedCookie, call, freshDb, mockReq, mockRes } from './helpers';
+import { authedCookie, call, freshAirtable, mockReq, mockRes } from './helpers';
 
 describe('validation (shared with the import)', () => {
   it('rejects NUL characters in text', () => {
@@ -17,7 +17,7 @@ describe('errors after a streamed response has started', () => {
     const destroyed = vi.fn();
     const handler = withAuth(async (_req, res) => {
       res.write('partial');
-      throw new Error('database went away');
+      throw new Error('upstream went away');
     });
     const res: any = mockRes();
     res.headersSent = true;
@@ -32,11 +32,11 @@ describe('errors after a streamed response has started', () => {
 
 describe('export header safety', () => {
   it('neutralises formulas in column names', async () => {
-    await freshDb();
+    freshAirtable();
     const p = (await call(projects, { method: 'POST', body: { name: 'P' } })).body as any;
     const t = (await call(tables, { method: 'POST', body: { projectId: p.id, name: 'T' } })).body as any;
-    await call(columns, { method: 'POST', body: { tableId: t.id, name: '=HYPERLINK("x")', type: 'text' } });
-    const csv = await call(exporter, { query: { scope: 'table', id: t.id, format: 'csv' } });
-    expect(csv.text.startsWith(`"'=HYPERLINK(""x"")"`)).toBe(true);
+    await call(columns, { method: 'POST', body: { projectId: p.id, tableId: t.id, name: '=HYPERLINK("x")', type: 'text' } });
+    const csv = await call(exporter, { query: { scope: 'table', projectId: p.id, id: t.id, format: 'csv' } });
+    expect(csv.text.startsWith(`Name,"'=HYPERLINK(""x"")"`)).toBe(true);
   });
 });

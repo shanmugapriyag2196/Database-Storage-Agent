@@ -37,19 +37,20 @@ describe('grid ignores stale responses', () => {
       'fetch',
       vi.fn((url: string) => {
         if (url.startsWith('/api/auth/me')) return Promise.resolve(json({ email: 'a@b.test' }));
-        if (url.startsWith('/api/tables')) return Promise.resolve(json({ id: 't1', project_id: 'p', name: 'T', project_name: 'P' }));
+        if (url.startsWith('/api/tables')) return Promise.resolve(json({ id: 't1', project_id: 'p1', name: 'T' }));
+        if (url.startsWith('/api/projects')) return Promise.resolve(json({ id: 'p1', name: 'P' }));
         if (url.startsWith('/api/columns'))
-          return Promise.resolve(json([{ id: 'c1', table_id: 't1', name: 'Name', type: 'text', options: [] }]));
+          return Promise.resolve(json([{ id: 'c1', name: 'Name', type: 'text', options: [] }]));
         if (url.startsWith('/api/rows')) return new Promise((resolve) => pending.push({ url, resolve: (b) => resolve(json(b)) }));
         return Promise.resolve(json({}));
       }),
     );
     render(
-      <MemoryRouter initialEntries={['/t/t1']}>
+      <MemoryRouter initialEntries={['/t/p1/t1']}>
         <App />
       </MemoryRouter>,
     );
-    const page = (name: string) => ({ rows: [{ id: name, data: { c1: name } }], total: 150, page: 1, pageSize: 100 });
+    const page = (name: string) => ({ rows: [{ id: name, data: { c1: name } }], nextOffset: 'c2', pageSize: 100 });
 
     await waitFor(() => expect(pending.length).toBe(1));
     pending[0].resolve(page('initial'));

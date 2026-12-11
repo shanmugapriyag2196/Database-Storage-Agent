@@ -9,7 +9,6 @@ type Props = {
   onSort: (columnId: string) => void;
   onEdit: (rowId: string, columnId: string, value: unknown) => void;
   onDeleteRow: (rowId: string) => void;
-  onDeleteColumn: (column: Column) => void;
 };
 
 function Cell({ column, value, onCommit }: { column: Column; value: unknown; onCommit: (v: unknown) => void }) {
@@ -53,7 +52,7 @@ function Cell({ column, value, onCommit }: { column: Column; value: unknown; onC
   );
 }
 
-export default function Grid({ columns, rows, sort, dir, onSort, onEdit, onDeleteRow, onDeleteColumn }: Props) {
+export default function Grid({ columns, rows, sort, dir, onSort, onEdit, onDeleteRow }: Props) {
   if (columns.length === 0) return <p className="muted">Add a column to start entering data.</p>;
   return (
     <div className="grid-wrap">
@@ -65,9 +64,6 @@ export default function Grid({ columns, rows, sort, dir, onSort, onEdit, onDelet
                 <button className="th-btn" onClick={() => onSort(c.id)} title="Sort">
                   {c.name} <span className="muted small">{c.type}</span>
                   {sort === c.id ? (dir === 'asc' ? ' ▲' : ' ▼') : ''}
-                </button>
-                <button className="x" aria-label={`Delete column ${c.name}`} onClick={() => onDeleteColumn(c)}>
-                  ×
                 </button>
               </th>
             ))}

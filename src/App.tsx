@@ -20,7 +20,7 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route path="/" element={<Projects />} />
         <Route path="/p/:projectId" element={<Project />} />
-        <Route path="/t/:tableId" element={<TablePage />} />
+        <Route path="/t/:projectId/:tableId" element={<TablePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -1,10 +1,8 @@
 // Local API server for development. Mirrors the Vercel functions in api/.
-// Uses DATABASE_URL when set, otherwise a file-based Postgres (PGlite) in .data/.
+// Uses real Airtable when AIRTABLE_TOKEN is set, otherwise an in-memory fake.
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { PGlite } from '@electric-sql/pglite';
-import { setDb } from '../api/_lib/db';
-import { db } from '../api/_lib/db';
+import { existsSync } from 'node:fs';
+import { installFakeAirtable } from '../tests/fakeAirtable';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 
@@ -20,22 +18,13 @@ const routes: Record<string, () => Promise<{ default: (req: any, res: any) => un
 };
 
 async function main() {
-  const schema = readFileSync('db/schema.sql', 'utf8');
-  if (!process.env.DATABASE_URL) {
-    mkdirSync('.data', { recursive: true });
-    const pg = new PGlite('.data/pglite');
-    await pg.exec(schema);
-    const wrap = (q: { query: PGlite['query'] }) => ({
-      async query(text: string, params?: unknown[]) {
-        const r = await q.query(text, params as any[]);
-        return { rows: r.rows as any[], rowCount: r.affectedRows ?? r.rows.length };
-      },
-    });
-    setDb({ ...wrap(pg), transaction: (fn) => pg.transaction((tx) => fn(wrap(tx as any))) });
-    console.log('Using local file database in .data/pglite');
+  if (!process.env.AIRTABLE_TOKEN) {
+    // No token: run against an in-memory stand-in so the app can be tried without Airtable. Data is lost on restart.
+    process.env.AIRTABLE_MIN_INTERVAL_MS = '0';
+    installFakeAirtable();
+    console.log('AIRTABLE_TOKEN is not set: using an in-memory fake Airtable (data is lost on restart)');
   } else {
-    await db.query(schema); // idempotent (create ... if not exists)
-    console.log('Using DATABASE_URL');
+    console.log('Using the real Airtable API');
   }
 
   const port = Number(process.env.API_PORT ?? 3001);

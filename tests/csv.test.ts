@@ -4,7 +4,7 @@ import tables from '../api/tables';
 import columns from '../api/columns';
 import rows from '../api/rows';
 import exporter from '../api/export';
-import { call, freshDb } from './helpers';
+import { call, freshAirtable } from './helpers';
 
 describe('csv', () => {
   it('round-trips commas, quotes, newlines and unicode', () => {
@@ -26,65 +26,67 @@ describe('csv', () => {
 });
 
 describe('export', () => {
-  beforeEach(async () => {
-    await freshDb();
+  beforeEach(() => {
+    freshAirtable();
   });
 
   async function seed() {
     const p = (await call(projects, { method: 'POST', body: { name: 'Proj' } })).body as any;
     const t = (await call(tables, { method: 'POST', body: { projectId: p.id, name: 'T/1: "x"' } })).body as any;
-    const txt = (await call(columns, { method: 'POST', body: { tableId: t.id, name: 'Note', type: 'text' } })).body as any;
-    const num = (await call(columns, { method: 'POST', body: { tableId: t.id, name: 'Qty', type: 'number' } })).body as any;
-    const chk = (await call(columns, { method: 'POST', body: { tableId: t.id, name: 'Done', type: 'checkbox' } })).body as any;
-    return { p, t, txt, num, chk };
+    const add = async (name: string, type: string) =>
+      (await call(columns, { method: 'POST', body: { projectId: p.id, tableId: t.id, name, type } })).body as any;
+    const txt = (await call(columns, { query: { projectId: p.id, tableId: t.id } })).body as any[]; // primary "Name"
+    const num = await add('Qty', 'number');
+    const chk = await add('Done', 'checkbox');
+    return { p, t, txt: txt[0], num, chk };
   }
+  const exp = (q: Record<string, string>) => call(exporter, { query: q });
 
   it('exports an empty table as a header-only CSV and [] JSON', async () => {
-    const { t } = await seed();
-    const csv = await call(exporter, { query: { scope: 'table', id: t.id, format: 'csv' } });
-    expect(csv.text).toBe('Note,Qty,Done\r\n');
-    const json = await call(exporter, { query: { scope: 'table', id: t.id, format: 'json' } });
-    expect(JSON.parse(json.text)).toEqual([]);
+    const { p, t } = await seed();
+    expect((await exp({ scope: 'table', projectId: p.id, id: t.id, format: 'csv' })).text).toBe('Name,Qty,Done\r\n');
+    expect(JSON.parse((await exp({ scope: 'table', projectId: p.id, id: t.id, format: 'json' })).text)).toEqual([]);
   });
 
   it('neutralises spreadsheet formulas in text but keeps negative numbers', async () => {
-    const { t, txt, num, chk } = await seed();
-    await call(rows, { method: 'POST', body: { tableId: t.id, data: { [txt.id]: '=SUM(1,2)', [num.id]: -5, [chk.id]: true } } });
-    const csv = await call(exporter, { query: { scope: 'table', id: t.id, format: 'csv' } });
-    expect(parseCsv(csv.text)).toEqual([['Note', 'Qty', 'Done'], ["'=SUM(1,2)", '-5', 'true']]);
-    const json = await call(exporter, { query: { scope: 'table', id: t.id, format: 'json' } });
-    expect(JSON.parse(json.text)).toEqual([{ Note: '=SUM(1,2)', Qty: -5, Done: true }]);
+    const { p, t, txt, num, chk } = await seed();
+    await call(rows, { method: 'POST', body: { projectId: p.id, tableId: t.id, data: { [txt.id]: '=SUM(1,2)', [num.id]: -5, [chk.id]: true } } });
+    const csv = await exp({ scope: 'table', projectId: p.id, id: t.id, format: 'csv' });
+    expect(parseCsv(csv.text)).toEqual([['Name', 'Qty', 'Done'], ["'=SUM(1,2)", '-5', 'true']]);
+    const json = await exp({ scope: 'table', projectId: p.id, id: t.id, format: 'json' });
+    expect(JSON.parse(json.text)).toEqual([{ Name: '=SUM(1,2)', Qty: -5, Done: true }]);
   });
 
   it('sets a safe download filename', async () => {
-    const { t } = await seed();
-    const res = await call(exporter, { query: { scope: 'table', id: t.id, format: 'csv' } });
-    const disp = String(res.headers['content-disposition']);
-    expect(disp).toMatch(/^attachment; filename="[A-Za-z0-9_.-]+\.csv"$/);
+    const { p, t } = await seed();
+    const res = await exp({ scope: 'table', projectId: p.id, id: t.id, format: 'csv' });
+    expect(String(res.headers['content-disposition'])).toMatch(/^attachment; filename="[A-Za-z0-9_.-]+\.csv"$/);
   });
 
-  it('exports more rows than one batch', async () => {
-    const { t, num } = await seed();
-    for (let i = 0; i < 3; i++) {
-      await call(rows, { method: 'POST', body: { tableId: t.id, rows: Array.from({ length: 1000 }, (_, k) => ({ [num.id]: i * 1000 + k })) } });
+  it('follows Airtable page cursors to export more than 100 rows', async () => {
+    const { p, t, num } = await seed();
+    for (let i = 0; i < 6; i++) {
+      await call(rows, { method: 'POST', body: { projectId: p.id, tableId: t.id, rows: Array.from({ length: 50 }, (_, k) => ({ [num.id]: i * 50 + k })) } });
     }
-    const csv = await call(exporter, { query: { scope: 'table', id: t.id, format: 'csv' } });
-    expect(parseCsv(csv.text).length).toBe(3001);
+    const csv = await exp({ scope: 'table', projectId: p.id, id: t.id, format: 'csv' });
+    const parsed = parseCsv(csv.text);
+    expect(parsed.length).toBe(301);
+    expect(new Set(parsed.slice(1).map((r) => r[1])).size).toBe(300);
   });
 
   it('exports a whole project as JSON with tables, columns and rows', async () => {
     const { p, t, txt } = await seed();
-    await call(rows, { method: 'POST', body: { tableId: t.id, data: { [txt.id]: 'hello' } } });
-    const res = await call(exporter, { query: { scope: 'project', id: p.id } });
-    const out = JSON.parse(res.text);
+    await call(rows, { method: 'POST', body: { projectId: p.id, tableId: t.id, data: { [txt.id]: 'hello' } } });
+    const out = JSON.parse((await exp({ scope: 'project', id: p.id })).text);
     expect(out.project.name).toBe('Proj');
-    expect(out.tables[0].columns.map((c: any) => c.name)).toEqual(['Note', 'Qty', 'Done']);
-    expect(out.tables[0].rows).toEqual([{ Note: 'hello' }]);
+    expect(out.tables.map((x: any) => x.name)).toEqual(['Table 1', 'T/1: "x"']);
+    expect(out.tables[1].columns.map((c: any) => c.name)).toEqual(['Name', 'Qty', 'Done']);
+    expect(out.tables[1].rows).toEqual([{ Name: 'hello' }]);
   });
 
   it('requires a session and a valid format', async () => {
-    const { t } = await seed();
-    expect((await call(exporter, { anonymous: true, query: { scope: 'table', id: t.id } })).statusCode).toBe(401);
-    expect((await call(exporter, { query: { scope: 'table', id: t.id, format: 'xml' } })).statusCode).toBe(400);
+    const { p, t } = await seed();
+    expect((await call(exporter, { anonymous: true, query: { scope: 'table', projectId: p.id, id: t.id } })).statusCode).toBe(401);
+    expect((await exp({ scope: 'table', projectId: p.id, id: t.id, format: 'xml' })).statusCode).toBe(400);
   });
 });

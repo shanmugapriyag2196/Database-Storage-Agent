@@ -56,3 +56,17 @@ Multiple users or roles, sharing, formulas, linked records, real-time collaborat
 
 ## Left to the builder
 Exact visual styling, grid component choice, import batching size, and test layout.
+
+## Revision 2 (2026-12-11): Airtable as the data store
+
+Requested by the user after the Postgres version was built. The user accepted the limits below.
+
+**Mapping:** project = Airtable base (created via the Meta API in `AIRTABLE_WORKSPACE_ID`, with a first table "Table 1"); table = Airtable table; column = field; row = record. Every table has a primary text field "Name" (Airtable requires one). Column types map to singleLineText, number (precision 8), date (ISO), checkbox, singleSelect. Fields of other Airtable types are hidden.
+
+**Auth is unchanged** (single admin, signed cookie). Storage credentials move to `AIRTABLE_TOKEN` and `AIRTABLE_WORKSPACE_ID`; `DATABASE_URL` is dropped. The token stays server side.
+
+**Limits accepted:** no deleting projects, tables or columns (no API endpoint found); no project rename; Previous and Next paging only, no total row count; 5 requests per second per base, so bulk adds and imports are slow and run in batches of 200 rows (Airtable accepts 10 records per request); no column type change or rename; Airtable plan record limits apply; HTTP 429 is reported to the user rather than retried (Airtable asks for a 30 second wait).
+
+**Search** uses `filterByFormula` across all supported fields; **sort** uses Airtable's `sort` parameter.
+
+**Not verified against real Airtable:** automated tests use an in-memory fake built from Airtable's documentation. `scripts/airtable-smoke.ts` lets the owner check the real API with their own token.

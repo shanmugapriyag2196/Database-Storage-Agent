@@ -57,57 +57,64 @@ describe('sign-in', () => {
 describe('projects', () => {
   const me = () => ({ json: { email: 'admin@example.test' } });
 
-  it('lists projects and asks before deleting', async () => {
+  it('lists projects and offers no delete', async () => {
     mockFetch({
       'GET /api/auth/me': me,
-      'GET /api/projects': () => ({ json: [{ id: 'p1', name: 'Alpha', description: '', created_at: '', table_count: 2 }] }),
-      'DELETE /api/projects': () => ({ json: { ok: true } }),
+      'GET /api/projects': () => ({ json: [{ id: 'app1', name: 'Alpha' }] }),
     });
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderAt('/');
     expect(await screen.findByText('Alpha')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Alpha' }));
-    expect(confirm).toHaveBeenCalled();
-    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    expect(screen.queryByRole('button', { name: /delete/i })).toBeNull();
+    expect(screen.getByText(/cannot be deleted or renamed here/)).toBeInTheDocument();
   });
 
   it('creates a project', async () => {
     mockFetch({
       'GET /api/auth/me': me,
       'GET /api/projects': () => ({ json: [] }),
-      'POST /api/projects': () => ({ status: 201, json: { id: 'p2', name: 'Beta' } }),
+      'POST /api/projects': () => ({ status: 201, json: { id: 'app2', name: 'Beta' } }),
     });
     renderAt('/');
     fireEvent.change(await screen.findByLabelText('New project name'), { target: { value: 'Beta' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
     await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ name: 'Beta' }));
   });
+
+  it('shows an Airtable error message from the server', async () => {
+    mockFetch({
+      'GET /api/auth/me': me,
+      'GET /api/projects': () => ({ status: 429, json: { error: 'Airtable rate limit reached. Wait about 30 seconds and try again.' } }),
+    });
+    renderAt('/');
+    expect(await screen.findByRole('alert')).toHaveTextContent('rate limit');
+  });
 });
 
 describe('table grid', () => {
   const cols = [
-    { id: 'c1', table_id: 't1', name: 'Name', type: 'text', options: [] },
-    { id: 'c2', table_id: 't1', name: 'Qty', type: 'number', options: [] },
+    { id: 'c1', name: 'Name', type: 'text', options: [] },
+    { id: 'c2', name: 'Qty', type: 'number', options: [] },
   ];
   function setup() {
     mockFetch({
       'GET /api/auth/me': () => ({ json: { email: 'admin@example.test' } }),
-      'GET /api/tables?id=t1': () => ({ json: { id: 't1', project_id: 'p1', name: 'Items', project_name: 'Alpha' } }),
+      'GET /api/tables?projectId=p1&id=t1': () => ({ json: { id: 't1', project_id: 'p1', name: 'Items' } }),
+      'GET /api/projects?id=p1': () => ({ json: { id: 'p1', name: 'Alpha' } }),
       'GET /api/columns': () => ({ json: cols }),
-      'GET /api/rows': () => ({ json: { rows: [{ id: 'r1', data: { c1: 'Pen', c2: 3 } }], total: 150, page: 1, pageSize: 100 } }),
+      'GET /api/rows': () => ({ json: { rows: [{ id: 'r1', data: { c1: 'Pen', c2: 3 } }], nextOffset: 'cursor2', pageSize: 100 } }),
       'PATCH /api/rows': (c) => ({ json: { id: 'r1', data: { c1: 'Pen', c2: 3, ...c.body.data } } }),
       'POST /api/rows': (c) => ({ status: 201, json: { inserted: c.body.rows?.length } }),
     });
-    renderAt('/t/t1');
+    renderAt('/t/p1/t1');
   }
 
-  it('saves an edited cell with PATCH', async () => {
+  it('saves an edited cell with PATCH, scoped to the project and table', async () => {
     setup();
     const input = await screen.findByDisplayValue('Pen');
     fireEvent.change(input, { target: { value: 'Pencil' } });
     fireEvent.blur(input);
     await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ data: { c1: 'Pencil' } }));
-    expect(calls.find((c) => c.method === 'PATCH')?.url).toBe('/api/rows?id=r1');
+    expect(calls.find((c) => c.method === 'PATCH')?.url).toBe('/api/rows?projectId=p1&tableId=t1&id=r1');
   });
 
   it('adds N rows in one bulk call', async () => {
@@ -116,13 +123,29 @@ describe('table grid', () => {
     fireEvent.change(screen.getByLabelText('Number of rows to add'), { target: { value: '25' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add 25 rows' }));
     await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body.rows).toHaveLength(25));
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ projectId: 'p1', tableId: 't1' });
   });
 
-  it('shows pagination and export links', async () => {
+  it('splits more than 200 rows into several calls and reports the total', async () => {
     setup();
-    expect(await screen.findByText(/Page 1 of 2 · 150 rows/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Export CSV' })).toHaveAttribute('href', '/api/export?scope=table&id=t1&format=csv');
-    expect(screen.getByRole('link', { name: 'Export JSON' })).toHaveAttribute('href', '/api/export?scope=table&id=t1&format=json');
+    await screen.findByDisplayValue('Pen');
+    fireEvent.change(screen.getByLabelText('Number of rows to add'), { target: { value: '450' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add 450 rows' }));
+    await screen.findByText(/Add rows: 450 rows saved/);
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.body.rows.length)).toEqual([200, 200, 50]);
+  });
+
+  it('pages with a cursor and offers export links', async () => {
+    setup();
+    await screen.findByDisplayValue('Pen');
+    expect(screen.getByText('Page 1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(calls.some((c) => c.url.includes('offset=cursor2'))).toBe(true));
+    expect(await screen.findByText('Page 2')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Export CSV' })).toHaveAttribute('href', '/api/export?scope=table&projectId=p1&id=t1&format=csv');
+    expect(screen.getByRole('link', { name: 'Export JSON' })).toHaveAttribute('href', '/api/export?scope=table&projectId=p1&id=t1&format=json');
+    expect(screen.queryByRole('button', { name: /delete column/i })).toBeNull();
   });
 });
 

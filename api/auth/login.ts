@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { hashPassword, sessionCookie, signSession, verifyPassword } from '../_lib/auth';
-import { isLimited, recordFailure } from '../_lib/ratelimit';
+import { hashPassword, sessionCookie, signSession, verifyPassword } from '../_lib/auth.js';
+import { isLimited, recordFailure } from '../_lib/ratelimit.js';
 
 // Used so a wrong email costs the same time as a wrong password.
 const DUMMY_HASH = hashPassword('dummy-password-for-timing');

@@ -1,5 +1,5 @@
-import { createBase, listBases } from './_lib/airtable';
-import { HttpError, atId, body, methodNotAllowed, name, withAuth } from './_lib/http';
+import { createBase, listBases } from './_lib/airtable.js';
+import { HttpError, atId, body, methodNotAllowed, name, withAuth } from './_lib/http.js';
 
 // A project is an Airtable base. Airtable has no API to delete or rename a base, so neither is offered.
 export default withAuth(async (req, res) => {

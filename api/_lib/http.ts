@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireAuth } from './auth';
+import { requireAuth } from './auth.js';
 
 export type Handler = (req: VercelRequest, res: VercelResponse) => unknown;
 

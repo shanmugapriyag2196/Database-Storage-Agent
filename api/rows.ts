@@ -1,6 +1,6 @@
-import { createRecord, createRecords, deleteRecord, getTable, listRecords, toColumns, updateRecord, PAGE_SIZE } from './_lib/airtable';
-import { HttpError, atId, body, methodNotAllowed, withAuth } from './_lib/http';
-import { validateRow } from '../shared/validate';
+import { createRecord, createRecords, deleteRecord, getTable, listRecords, toColumns, updateRecord, PAGE_SIZE } from './_lib/airtable.js';
+import { HttpError, atId, body, methodNotAllowed, withAuth } from './_lib/http.js';
+import { validateRow } from '../shared/validate.js';
 
 export { PAGE_SIZE };
 // Airtable accepts 10 records per request and 5 requests per second, so 200 rows is about 4 seconds.

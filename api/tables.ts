@@ -1,5 +1,5 @@
-import { createTable, getSchema } from './_lib/airtable';
-import { HttpError, atId, body, methodNotAllowed, name, withAuth } from './_lib/http';
+import { createTable, getSchema } from './_lib/airtable.js';
+import { HttpError, atId, body, methodNotAllowed, name, withAuth } from './_lib/http.js';
 
 // A table is an Airtable table. Airtable has no API to delete one, so none is offered.
 export default withAuth(async (req, res) => {

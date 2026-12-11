@@ -1,6 +1,6 @@
-import { createField, getTable, toColumns } from './_lib/airtable';
-import { HttpError, atId, body, methodNotAllowed, name, withAuth } from './_lib/http';
-import { COLUMN_TYPES, validateOptions } from '../shared/validate';
+import { createField, getTable, toColumns } from './_lib/airtable.js';
+import { HttpError, atId, body, methodNotAllowed, name, withAuth } from './_lib/http.js';
+import { COLUMN_TYPES, validateOptions } from '../shared/validate.js';
 
 // A column is an Airtable field. Airtable has no API to delete a field or change its type, so neither is offered.
 export default withAuth(async (req, res) => {

@@ -7,14 +7,14 @@ import { installFakeAirtable } from '../tests/fakeAirtable';
 if (existsSync('.env')) process.loadEnvFile('.env');
 
 const routes: Record<string, () => Promise<{ default: (req: any, res: any) => unknown }>> = {
-  'auth/login': () => import('../api/auth/login'),
-  'auth/logout': () => import('../api/auth/logout'),
-  'auth/me': () => import('../api/auth/me'),
-  projects: () => import('../api/projects'),
-  tables: () => import('../api/tables'),
-  columns: () => import('../api/columns'),
-  rows: () => import('../api/rows'),
-  export: () => import('../api/export'),
+  'auth/login': () => import('../api/auth/login.js'),
+  'auth/logout': () => import('../api/auth/logout.js'),
+  'auth/me': () => import('../api/auth/me.js'),
+  projects: () => import('../api/projects.js'),
+  tables: () => import('../api/tables.js'),
+  columns: () => import('../api/columns.js'),
+  rows: () => import('../api/rows.js'),
+  export: () => import('../api/export.js'),
 };
 
 async function main() {

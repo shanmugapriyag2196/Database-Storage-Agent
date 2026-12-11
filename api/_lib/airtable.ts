@@ -1,5 +1,5 @@
-import { HttpError } from './http';
-import type { Column, ColumnType } from '../../shared/validate';
+import { HttpError } from './http.js';
+import type { Column, ColumnType } from '../../shared/validate.js';
 
 const API = 'https://api.airtable.com';
 

@@ -1,7 +1,7 @@
 import type { VercelResponse } from '@vercel/node';
-import { csvLine } from '../shared/csv';
-import { getSchema, listBases, listRecords, toColumns, type AtTable, type NamedColumn } from './_lib/airtable';
-import { HttpError, atId, methodNotAllowed, withAuth } from './_lib/http';
+import { csvLine } from '../shared/csv.js';
+import { getSchema, listBases, listRecords, toColumns, type AtTable, type NamedColumn } from './_lib/airtable.js';
+import { HttpError, atId, methodNotAllowed, withAuth } from './_lib/http.js';
 
 function safeFile(name: string, ext: string): string {
   const base = name.replace(/[^A-Za-z0-9_.-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80) || 'export';

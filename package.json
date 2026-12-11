@@ -2,6 +2,7 @@
   "name": "database-storage-dashboard",
   "private": true,
   "version": "0.1.0",
+  "type": "module",
   "scripts": {
     "dev": "vite",
     "dev:api": "tsx scripts/dev-server.ts",

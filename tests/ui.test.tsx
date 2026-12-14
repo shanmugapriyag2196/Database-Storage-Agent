@@ -65,19 +65,19 @@ describe('projects', () => {
     renderAt('/');
     expect(await screen.findByText('Alpha')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /delete/i })).toBeNull();
-    expect(screen.getByText(/cannot be deleted or renamed here/)).toBeInTheDocument();
+    expect(screen.getByText(/Create or delete them in Airtable/)).toBeInTheDocument();
   });
 
-  it('creates a project', async () => {
+  it('has no create-project form and shows the VG logo', async () => {
     mockFetch({
       'GET /api/auth/me': me,
       'GET /api/projects': () => ({ json: [] }),
-      'POST /api/projects': () => ({ status: 201, json: { id: 'app2', name: 'Beta' } }),
     });
     renderAt('/');
-    fireEvent.change(await screen.findByLabelText('New project name'), { target: { value: 'Beta' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
-    await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ name: 'Beta' }));
+    expect(await screen.findByText(/No databases found/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('New project name')).toBeNull();
+    expect(screen.queryByRole('button', { name: /create project/i })).toBeNull();
+    expect(screen.getByAltText('Value Global')).toHaveAttribute('src', '/value-global-logo.png');
   });
 
   it('shows an Airtable error message from the server', async () => {

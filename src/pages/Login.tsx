@@ -26,6 +26,7 @@ export default function Login() {
   return (
     <div className="login-wrap">
       <form className="card login" onSubmit={submit}>
+        <img src="/value-global-logo.png" alt="Value Global" className="logo-login" />
         <h1>Data Workspace</h1>
         <p className="muted">Sign in to continue.</p>
         <label>

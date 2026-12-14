@@ -42,7 +42,7 @@ export default function Project() {
   return (
     <>
       <p className="crumbs">
-        <Link to="/">Projects</Link> / {project?.name ?? '…'}
+        <Link to="/">Databases</Link> / {project?.name ?? '…'}
       </p>
       <div className="row-actions">
         <h1>{project?.name ?? 'Project'}</h1>

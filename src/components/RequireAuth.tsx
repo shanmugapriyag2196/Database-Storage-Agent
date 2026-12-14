@@ -28,7 +28,8 @@ export default function RequireAuth() {
     <>
       <header className="topbar">
         <Link to="/" className="brand">
-          Data Workspace
+          <img src="/value-global-logo.png" alt="Value Global" className="logo" />
+          <span>Data Workspace</span>
         </Link>
         <span className="spacer" />
         <span className="muted small">{email}</span>

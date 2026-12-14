@@ -1,18 +1,19 @@
 :root {
   --bg: #f6f7f9;
   --surface: #ffffff;
-  --text: #1c2430;
+  --text: #4a4a4a;
+  --navy: #1a2b4a;
   --muted: #667085;
   --line: #e2e6ec;
-  --accent: #2f5bea;
+  --accent: #1e4d8c;
   --accent-text: #ffffff;
   --danger: #c0392b;
   color-scheme: light;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: Calibri, 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.45; }
-h1 { font-size: 1.5rem; margin: 0.4rem 0 1rem; }
+h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; color: var(--navy); font-size: 1.6rem; margin: 0.4rem 0 1rem; }
 a { color: var(--accent); }
 .muted { color: var(--muted); }
 .small { font-size: 0.85rem; }
@@ -20,8 +21,10 @@ a { color: var(--accent); }
 .spacer { flex: 1; }
 .pad { padding: 1rem; }
 
-.topbar { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 1.25rem; background: var(--surface); border-bottom: 1px solid var(--line); }
-.brand { font-weight: 700; text-decoration: none; color: var(--text); }
+.topbar { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 1.25rem; background: var(--surface); border-bottom: 3px solid var(--accent); }
+.brand { display: flex; align-items: center; gap: 0.7rem; font-family: Georgia, 'Times New Roman', serif; font-weight: 700; text-decoration: none; color: var(--navy); }
+.logo { height: 28px; width: auto; display: block; }
+.logo-login { height: 36px; width: auto; justify-self: start; }
 .page { max-width: 1200px; margin: 0 auto; padding: 1.25rem; }
 .crumbs { color: var(--muted); font-size: 0.9rem; margin: 0; }
 

@@ -177,7 +177,7 @@ export default function TablePage() {
   return (
     <>
       <p className="crumbs">
-        <Link to="/">Projects</Link> / {project ? <Link to={`/p/${projectId}`}>{project.name}</Link> : '…'} / {table?.name ?? '…'}
+        <Link to="/">Databases</Link> / {project ? <Link to={`/p/${projectId}`}>{project.name}</Link> : '…'} / {table?.name ?? '…'}
       </p>
       <div className="row-actions">
         <h1>{table?.name ?? 'Table'}</h1>

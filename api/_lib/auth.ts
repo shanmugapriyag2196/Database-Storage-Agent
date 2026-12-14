@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import type { VercelRequest } from '@vercel/node';
 
 export const SESSION_MAX_AGE_SECONDS = 12 * 3600;
@@ -19,6 +19,13 @@ export function verifyPassword(pw: string, stored: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Constant-time comparison of a typed password with a plain configured one (digests have equal length). */
+export function verifyPlainPassword(input: string, expected: string): boolean {
+  const a = createHash('sha256').update(input ?? '').digest();
+  const b = createHash('sha256').update(expected ?? '').digest();
+  return timingSafeEqual(a, b);
 }
 
 const b64 = (s: string | Buffer) => Buffer.from(s).toString('base64url');

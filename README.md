@@ -20,7 +20,7 @@ The Airtable token stays on the server. Every API route checks the admin session
 ```powershell
 npm install
 copy .env.example .env      # then edit .env
-npm run hash-password -- "your-password-12+chars"   # paste output into ADMIN_PASSWORD_HASH
+npm run hash-password -- "your-password-7+ chars"   # paste output into ADMIN_PASSWORD_HASH
 npm run dev:api             # API on :3001
 npm run dev                 # app on http://localhost:5173
 npm test                    # tests run against an in-memory fake Airtable
@@ -43,12 +43,13 @@ It creates one test base in your workspace (Airtable's API cannot delete bases, 
 | Name | Purpose |
 |---|---|
 | `ADMIN_EMAIL` | The one allowed sign-in email |
-| `ADMIN_PASSWORD_HASH` | `salt:hash` from `npm run hash-password` (never the password itself) |
+| `ADMIN_PASSWORD` | The sign-in password as plain text (simplest). If set, it is used instead of the hash |
+| `ADMIN_PASSWORD_HASH` | Alternative to `ADMIN_PASSWORD`: `salt:hash` from `npm run hash-password`. Safer, because the password is not stored |
 | `SESSION_SECRET` | 32+ random characters used to sign the session cookie |
 | `AIRTABLE_TOKEN` | Personal access token with `schema.bases:read`, `schema.bases:write`, `data.records:read`, `data.records:write` |
 | `AIRTABLE_WORKSPACE_ID` | Workspace where new project bases are created |
 
-Set these in Vercel under Project Settings, Environment Variables. Never commit real values.
+Set either `ADMIN_PASSWORD` or `ADMIN_PASSWORD_HASH`. Set these in Vercel under Project Settings, Environment Variables. Never commit real values.
 
 ## Deploy
 

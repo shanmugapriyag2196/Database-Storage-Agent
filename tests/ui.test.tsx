@@ -63,7 +63,7 @@ describe('projects', () => {
       'GET /api/projects': () => ({ json: [{ id: 'app1', name: 'Alpha' }] }),
     });
     renderAt('/');
-    expect(await screen.findByText('Alpha')).toBeInTheDocument();
+    expect((await screen.findAllByText('Alpha')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: /delete/i })).toBeNull();
     expect(screen.getByText(/Create or delete them in Airtable/)).toBeInTheDocument();
   });

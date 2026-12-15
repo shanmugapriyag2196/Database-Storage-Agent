@@ -5,6 +5,7 @@ import Login from './pages/Login';
 import Projects from './pages/Projects';
 import Project from './pages/Project';
 import TablePage from './pages/TablePage';
+import Settings from './pages/Settings';
 
 export default function App() {
   const navigate = useNavigate();
@@ -19,6 +20,7 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route element={<RequireAuth />}>
         <Route path="/" element={<Projects />} />
+        <Route path="/settings" element={<Settings />} />
         <Route path="/p/:projectId" element={<Project />} />
         <Route path="/t/:projectId/:tableId" element={<TablePage />} />
       </Route>

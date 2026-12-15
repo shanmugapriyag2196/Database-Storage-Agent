@@ -54,6 +54,10 @@ function Sidebar({ onNavigate }: { onNavigate: () => void }) {
           </li>
         ))}
       </ul>
+      <NavLink to="/settings" className={({ isActive }) => `side-link settings-link${isActive ? ' active' : ''}`} onClick={onNavigate}>
+        <span className="dot" aria-hidden="true" />
+        Settings
+      </NavLink>
       <p className="side-foot">www.valueglobal.net</p>
     </nav>
   );
